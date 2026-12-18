@@ -4,6 +4,7 @@ import giis.retorch.annotations.AccessMode;
 import giis.socialnetwork.e2e.functional.common.BaseApiClass;
 import giis.socialnetwork.e2e.functional.common.SocialNetworkApi;
 import giis.socialnetwork.e2e.functional.common.TestUser;
+import giis.socialnetwork.e2e.functional.common.Unique;
 import org.apache.http.NameValuePair;
 import org.apache.http.message.BasicNameValuePair;
 import org.junit.jupiter.api.DisplayName;
@@ -32,7 +33,7 @@ class TestApiUsers extends BaseApiClass {
     void testAPIRegisterUser() throws IOException {
         TestUser user = TestUser.generate("reg");
 
-        int status = registerUser("Alice", "Reg", user.username, user.password);
+        int status = anonymous.register("Alice", "Reg", user.username, user.password);
         assertStatus(HTTP_OK, status, "Registration (redirect followed)");
     }
 
@@ -43,7 +44,7 @@ class TestApiUsers extends BaseApiClass {
         // first_name omitted: register.lua rejects incomplete arguments.
         List<NameValuePair> incomplete = Arrays.<NameValuePair>asList(
                 new BasicNameValuePair("last_name", "NoFirst"),
-                new BasicNameValuePair("username", "missing" + unique()),
+                new BasicNameValuePair("username", "missing" + Unique.next()),
                 new BasicNameValuePair("password", "pwd"));
         int status = anonymous.register(incomplete);
         assertStatus(HTTP_BAD_REQUEST, status, "Registration with a missing field");
@@ -57,7 +58,7 @@ class TestApiUsers extends BaseApiClass {
 
         registerOrFail(user, "Bob", "Login");
 
-        long userId = loginUser(user.username, user.password);
+        long userId = newSession().login(user.username, user.password);
         assertTrue(userId > 0, "Parsed user_id from JWT must be a positive integer");
     }
 
@@ -68,18 +69,18 @@ class TestApiUsers extends BaseApiClass {
     void testAPIRegisterDuplicateUsername() throws IOException {
         // Known quirk: a duplicate register is a 200.
         TestUser user = TestUser.generate("dup");
-        String otherPassword = "other" + unique();
+        String otherPassword = "other" + Unique.next();
 
-        int first = registerUser("Dave", "Dup", user.username, user.password);
+        int first = anonymous.register("Dave", "Dup", user.username, user.password);
         // The Lua gateway swallows the user-service rejection of void Thrift methods, hence the 200.
-        int second = registerUser("Dave", "Dup", user.username, otherPassword);
+        int second = anonymous.register("Dave", "Dup", user.username, otherPassword);
         assertAll(
                 () -> assertStatus(HTTP_OK, first, "First registration"),
                 () -> assertStatus(HTTP_OK, second,
                         "Duplicate registration (redirects like a success, gateway swallows the rejection)"),
-                () -> assertTrue(loginSetsToken(user.username, user.password),
+                () -> assertTrue(newSession().tryLogin(user.username, user.password).isPresent(),
                         "The original password must still authenticate after a duplicate attempt"),
-                () -> assertFalse(loginSetsToken(user.username, otherPassword),
+                () -> assertFalse(newSession().tryLogin(user.username, otherPassword).isPresent(),
                         "The duplicate attempt must not overwrite the account password")
         );
     }
@@ -105,9 +106,9 @@ class TestApiUsers extends BaseApiClass {
         registerOrFail(user, "Carol", "Wrong");
 
         assertAll(
-                () -> assertTrue(loginSetsToken(user.username, user.password),
+                () -> assertTrue(newSession().tryLogin(user.username, user.password).isPresent(),
                         "Login with the correct password must issue a login_token cookie"),
-                () -> assertFalse(loginSetsToken(user.username, "definitely-wrong"),
+                () -> assertFalse(newSession().tryLogin(user.username, "definitely-wrong").isPresent(),
                         "Login with a wrong password must not issue a login_token cookie")
         );
     }
@@ -117,7 +118,7 @@ class TestApiUsers extends BaseApiClass {
     @DisplayName("TestAPILoginUnknownUserIssuesNoToken")
     void testAPILoginUnknownUserIssuesNoToken() throws IOException {
         SocialNetworkApi session = newSession();
-        assertFalse(session.tryLogin("neverregistered" + unique(), "pwd").isPresent(),
+        assertFalse(session.tryLogin("neverregistered" + Unique.next(), "pwd").isPresent(),
                 "Login for a never-registered user must not issue a login_token cookie");
     }
 }

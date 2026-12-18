@@ -7,7 +7,6 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 
 public class MainPage extends TimelinePage {
 
-    private static final By NAVBAR_BRAND = By.cssSelector("a.navbar-brand");
     private static final By NAV_LINKS = By.cssSelector(".navbar-nav .nav-link");
     private static final By SHOW_POST = By.id("show-post");
     private static final By POST_CONTENT = By.id("post-content");

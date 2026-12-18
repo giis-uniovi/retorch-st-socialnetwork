@@ -19,6 +19,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.OptionalLong;
 
+import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_OK;
+
 /** Typed facade over the Social Network HTTP API; one instance is one session (the login cookie is per instance). */
 public class SocialNetworkApi implements Closeable {
 
@@ -34,6 +36,7 @@ public class SocialNetworkApi implements Closeable {
     private static final String USER_TIMELINE_READ = "/wrk2-api/user-timeline/read";
     private static final String HOME_TIMELINE_READ = "/wrk2-api/home-timeline/read";
     private static final String LOGIN_COOKIE = "login_token";
+    private static final int DEFAULT_PAGE_STOP = 10;
 
     private final ApiClient client;
 
@@ -50,6 +53,15 @@ public class SocialNetworkApi implements Closeable {
 
     public int register(List<NameValuePair> form) throws IOException {
         return client.postFormStatus(REGISTER, form);
+    }
+
+    /** Registers {@code user} and logs in with this session; throws {@link IllegalStateException} unless registration returns 200. */
+    public long registerAndLogin(TestUser user, String firstName, String lastName) throws IOException {
+        int status = register(firstName, lastName, user.username, user.password);
+        if (status != HTTP_OK) {
+            throw new IllegalStateException("Registering user '" + user.username + "' returned HTTP " + status);
+        }
+        return login(user.username, user.password);
     }
 
     /** Logs in and returns the {@code user_id} from the JWT; throws {@link IllegalStateException} if no token is issued. */
@@ -110,10 +122,16 @@ public class SocialNetworkApi implements Closeable {
         return status;
     }
 
+    /** First page ({@code 0..10}) of the user timeline. */
+    public List<Post> userTimeline(long userId) throws IOException {return userTimeline(userId, 0, DEFAULT_PAGE_STOP);}
+
     /** User timeline, newest first, {@code stop} exclusive. */
     public List<Post> userTimeline(long userId, int start, int stop) throws IOException {
         return ApiJson.parseList(client.getJsonArray(timelinePath(USER_TIMELINE_READ, userId, start, stop)), Post.class);
     }
+
+    /** First page ({@code 0..10}) of the home timeline. */
+    public List<Post> homeTimeline(long userId) throws IOException {return homeTimeline(userId, 0, DEFAULT_PAGE_STOP);}
 
     /** Home timeline (followed users' posts), newest first; an empty-object body yields an empty list. */
     public List<Post> homeTimeline(long userId, int start, int stop) throws IOException {
@@ -135,7 +153,7 @@ public class SocialNetworkApi implements Closeable {
         return base + "?user_id=" + userId + "&start=" + start + "&stop=" + stop;
     }
 
-    public static List<NameValuePair> registerPayload(String firstName, String lastName,
+    private static List<NameValuePair> registerPayload(String firstName, String lastName,
                                                       String username, String password) {
         return Arrays.<NameValuePair>asList(
                 new BasicNameValuePair("first_name", firstName),

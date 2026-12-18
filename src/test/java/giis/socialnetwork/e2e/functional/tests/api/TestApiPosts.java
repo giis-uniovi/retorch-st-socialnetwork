@@ -3,6 +3,7 @@ package giis.socialnetwork.e2e.functional.tests.api;
 import giis.retorch.annotations.AccessMode;
 import giis.socialnetwork.e2e.functional.common.ApiUser;
 import giis.socialnetwork.e2e.functional.common.BaseApiClass;
+import giis.socialnetwork.e2e.functional.common.Unique;
 import giis.socialnetwork.e2e.functional.dto.Post;
 import giis.socialnetwork.e2e.functional.dto.Url;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,7 @@ class TestApiPosts extends BaseApiClass {
     void testAPIComposePost() throws IOException {
         ApiUser author = createAuthorWithFollower("compose");
 
-        int status = composePost(author, "Hello from API test " + unique());
+        int status = author.compose("Hello from API test " + Unique.next());
         assertStatus(HTTP_OK, status, "Compose post");
     }
 
@@ -46,12 +47,12 @@ class TestApiPosts extends BaseApiClass {
     @DisplayName("TestAPIReadUserTimeline")
     void testAPIReadUserTimeline() throws IOException {
         ApiUser user = createUser("timeline");
-        String postText = "Timeline test post " + unique();
+        String postText = "Timeline test post " + Unique.next();
 
         // No social-graph resource in @AccessMode, so no follower is arranged and the compose status is ignored.
-        composePost(user, postText);
+        user.compose(postText);
 
-        List<Post> timeline = readUserTimeline(user.userId);
+        List<Post> timeline = anonymous.userTimeline(user.userId);
         assertFalse(timeline.isEmpty(), "User timeline must contain at least one post after composing");
 
         Post post = timeline.get(0);
@@ -75,9 +76,9 @@ class TestApiPosts extends BaseApiClass {
         ApiUser mentioned = createUser("mentioned");
 
         // No social-graph resource in @AccessMode, so no follower is arranged and the compose status is ignored.
-        composePost(author, "hi @" + mentioned.username + " " + unique());
+        author.compose("hi @" + mentioned.username + " " + Unique.next());
 
-        List<Post> timeline = readUserTimeline(author.userId);
+        List<Post> timeline = anonymous.userTimeline(author.userId);
         assertFalse(timeline.isEmpty(), "Author timeline must contain the composed post");
 
         assertAnyMatch(timeline.get(0).getUserMentions(), m -> mentioned.username.equals(m.getUsername()),
@@ -105,9 +106,9 @@ class TestApiPosts extends BaseApiClass {
             composePostOrFail(author, "Page post " + i + " " + author.username);
         }
 
-        List<Post> all = readUserTimeline(author.userId, 0, 10);
-        List<Post> firstPage = readUserTimeline(author.userId, 0, 2);
-        List<Post> secondPage = readUserTimeline(author.userId, 2, 10);
+        List<Post> all = anonymous.userTimeline(author.userId, 0, 10);
+        List<Post> firstPage = anonymous.userTimeline(author.userId, 0, 2);
+        List<Post> secondPage = anonymous.userTimeline(author.userId, 2, 10);
 
         assertAll(
                 () -> assertEquals(3, all.size(), "Full read must return all three posts"),
@@ -134,11 +135,11 @@ class TestApiPosts extends BaseApiClass {
         ApiUser author = createAuthorWithFollower("media");
 
         String mediaId = "123456789012345678";
-        int status = composePost(author, "Post with media " + unique(),
+        int status = author.compose("Post with media " + Unique.next(),
                 "[\"" + mediaId + "\"]", "[\"png\"]");
         assertStatus(HTTP_OK, status, "Compose with media");
 
-        List<Post> timeline = readUserTimeline(author.userId);
+        List<Post> timeline = anonymous.userTimeline(author.userId);
         assertFalse(timeline.isEmpty(), "Timeline must contain the composed post");
         assertAnyMatch(timeline.get(0).getMedia(), m -> mediaId.equals(m.getMediaId()), "The post's media list must contain the attached media id");
     }
@@ -152,9 +153,9 @@ class TestApiPosts extends BaseApiClass {
     void testAPIComposePostShortensUrls() throws IOException {
         ApiUser author = createAuthorWithFollower("urls");
 
-        composePostOrFail(author, "check http://example.com/page" + unique() + " out");
+        composePostOrFail(author, "check http://example.com/page" + Unique.next() + " out");
 
-        List<Post> timeline = readUserTimeline(author.userId);
+        List<Post> timeline = anonymous.userTimeline(author.userId);
         assertFalse(timeline.isEmpty(), "Timeline must contain the composed post");
         Post post = timeline.get(0);
         List<Url> urls = post.getUrls();
@@ -176,7 +177,7 @@ class TestApiPosts extends BaseApiClass {
     void testAPIReadUserTimelineWithoutPostsIsEmpty() throws IOException {
         ApiUser user = createUser("noposts");
 
-        assertTrue(readUserTimeline(user.userId).isEmpty(), "A user without posts must have an empty timeline");
+        assertTrue(anonymous.userTimeline(user.userId).isEmpty(), "A user without posts must have an empty timeline");
     }
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
@@ -188,7 +189,7 @@ class TestApiPosts extends BaseApiClass {
     void testAPIComposePostWithEmptyTextBadRequest() throws IOException {
         ApiUser author = createAuthorWithFollower("empty");
 
-        assertStatus(HTTP_BAD_REQUEST, composePost(author, ""), "Compose with empty text");
+        assertStatus(HTTP_BAD_REQUEST, author.compose(""), "Compose with empty text");
     }
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
@@ -201,13 +202,13 @@ class TestApiPosts extends BaseApiClass {
     void testAPIComposePostWithMismatchedMediaIsSilentlyDropped() throws IOException {
         // Known quirk: media_ids/media_types of different length answer HTTP 200 but the post is never stored.
         ApiUser author = createAuthorWithFollower("badmedia");
-        String lostText = "Lost " + unique();
-        String keptText = "Kept " + unique();
+        String lostText = "Lost " + Unique.next();
+        String keptText = "Kept " + Unique.next();
 
-        assertStatus(HTTP_OK, composePost(author, lostText, "[\"123\"]", "[]"), "Compose with mismatched media");
+        assertStatus(HTTP_OK, author.compose(lostText, "[\"123\"]", "[]"), "Compose with mismatched media");
         composePostOrFail(author, keptText);
 
-        List<Post> timeline = readUserTimeline(author.userId);
+        List<Post> timeline = anonymous.userTimeline(author.userId);
         assertAll(
                 () -> assertAnyMatch(timeline, p -> keptText.equals(p.getText()), "The valid post must be stored"),
                 () -> assertNoneMatch(timeline, p -> lostText.equals(p.getText()),
@@ -223,9 +224,9 @@ class TestApiPosts extends BaseApiClass {
     @DisplayName("TestAPIUserTimelinePaginationBeyondSizeIsEmpty")
     void testAPIUserTimelinePaginationBeyondSizeIsEmpty() throws IOException {
         ApiUser author = createAuthorWithFollower("beyond");
-        composePostOrFail(author, "Only post " + unique());
+        composePostOrFail(author, "Only post " + Unique.next());
 
-        assertTrue(readUserTimeline(author.userId, 5, 10).isEmpty(),
+        assertTrue(anonymous.userTimeline(author.userId, 5, 10).isEmpty(),
                 "A page that starts beyond the timeline size must be empty");
     }
 }

@@ -1,4 +1,4 @@
-package giis.socialnetwork.e2e.functional.common;
+package giis.socialnetwork.e2e.functional.utils;
 
 /** Unchecked: element not clickable even after the JS-click fallback. */
 public class ElementNotClickableException extends RuntimeException {

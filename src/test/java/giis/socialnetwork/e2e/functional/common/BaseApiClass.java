@@ -26,7 +26,6 @@ public class BaseApiClass {
     protected static final Logger log = LoggerFactory.getLogger(BaseApiClass.class);
     protected static final long HOME_TIMELINE_TIMEOUT_MS = 15_000;
     protected static final long HOME_TIMELINE_POLL_MS = 500;
-    private static final int DEFAULT_PAGE_STOP = 10;
     private static final List<SocialNetworkApi> SESSIONS = new ArrayList<SocialNetworkApi>();
 
     protected static String sutUrl;
@@ -52,10 +51,6 @@ public class BaseApiClass {
         log.info("API sessions closed");
     }
 
-    protected static long unique() {
-        return Unique.next();
-    }
-
     protected static SocialNetworkApi newSession() {
         SocialNetworkApi session = new SocialNetworkApi(sutUrl);
         synchronized (SESSIONS) {
@@ -68,19 +63,13 @@ public class BaseApiClass {
     protected ApiUser createUser(String label) throws IOException {
         TestUser user = TestUser.generate(label);
         SocialNetworkApi session = newSession();
-        registerOrFail(session, user, label, label + "Ln");
-        long userId = session.login(user.username, user.password);
+        long userId = session.registerAndLogin(user, label, label + "Ln");
         return new ApiUser(user.username, user.password, userId, session);
     }
 
     /** Registers {@code user} (anonymous session) and fails the arrangement unless HTTP 200. */
     protected void registerOrFail(TestUser user, String firstName, String lastName) throws IOException {
-        registerOrFail(anonymous, user, firstName, lastName);
-    }
-
-    private static void registerOrFail(SocialNetworkApi session, TestUser user, String firstName, String lastName)
-            throws IOException {
-        assertStatus(HTTP_OK, session.register(firstName, lastName, user.username, user.password),
+        assertStatus(HTTP_OK, anonymous.register(firstName, lastName, user.username, user.password),
                 "Arrange: registering user '" + user.username + "'");
     }
 
@@ -98,18 +87,18 @@ public class BaseApiClass {
     }
 
     protected void followOrFail(ApiUser follower, ApiUser followee) throws IOException {
-        assertStatus(HTTP_OK, followUser(follower.username, followee.username),
+        assertStatus(HTTP_OK, anonymous.follow(follower.username, followee.username),
                 "Arrange: '" + follower.username + "' following '" + followee.username + "'");
     }
 
     protected void composePostOrFail(ApiUser author, String text) throws IOException {
-        assertStatus(HTTP_OK, composePost(author, text),
+        assertStatus(HTTP_OK, author.compose(text),
                 "Arrange: composing a post as '" + author.username + "'");
     }
 
     protected void composePostOrFail(ApiUser author, String text, String mediaIds, String mediaTypes)
             throws IOException {
-        assertStatus(HTTP_OK, composePost(author, text, mediaIds, mediaTypes),
+        assertStatus(HTTP_OK, author.compose(text, mediaIds, mediaTypes),
                 "Arrange: composing a post with media as '" + author.username + "'");
     }
 
@@ -125,7 +114,7 @@ public class BaseApiClass {
             await().atMost(Duration.ofMillis(HOME_TIMELINE_TIMEOUT_MS))
                     .pollInterval(Duration.ofMillis(HOME_TIMELINE_POLL_MS))
                     .until(() -> {
-                        last.set(readHomeTimeline(userId));
+                        last.set(anonymous.homeTimeline(userId));
                         return done.test(last.get());
                     });
         } catch (ConditionTimeoutException e) {
@@ -134,23 +123,4 @@ public class BaseApiClass {
         }
         return last.get();
     }
-
-    protected int composePost(ApiUser author, String text) throws IOException {
-        return author.api.compose(author.username, author.userId, text);
-    }
-
-    protected int composePost(ApiUser author, String text, String mediaIds, String mediaTypes) throws IOException {
-        return author.api.compose(author.username, author.userId, text, mediaIds, mediaTypes);
-    }
-
-    protected int followUser(String userName, String followeeName) throws IOException {return anonymous.follow(userName, followeeName);}
-    protected int unfollowUser(String userName, String followeeName) throws IOException {return anonymous.unfollow(userName, followeeName);}
-    protected int registerUser(String firstName, String lastName, String username, String password) throws IOException {return anonymous.register(firstName, lastName, username, password);}
-    protected long loginUser(String username, String password) throws IOException {return newSession().login(username, password);}
-    protected boolean loginSetsToken(String username, String password) throws IOException {return newSession().tryLogin(username, password).isPresent();}
-
-    protected List<Post> readUserTimeline(long userId) throws IOException {return readUserTimeline(userId, 0, DEFAULT_PAGE_STOP);}
-    protected List<Post> readUserTimeline(long userId, int start, int stop) throws IOException {return anonymous.userTimeline(userId, start, stop);}
-    protected List<Post> readHomeTimeline(long userId) throws IOException {return readHomeTimeline(userId, 0, DEFAULT_PAGE_STOP);}
-    protected List<Post> readHomeTimeline(long userId, int start, int stop) throws IOException {return anonymous.homeTimeline(userId, start, stop);}
 }
