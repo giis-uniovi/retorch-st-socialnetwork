@@ -3,6 +3,7 @@ package giis.socialnetwork.e2e.functional.tests.api;
 import giis.retorch.annotations.AccessMode;
 import giis.socialnetwork.e2e.functional.common.ApiUser;
 import giis.socialnetwork.e2e.functional.common.BaseApiClass;
+import giis.socialnetwork.e2e.functional.common.Unique;
 import giis.socialnetwork.e2e.functional.dto.Followee;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -32,7 +33,7 @@ class TestApiSocialGraph extends BaseApiClass {
         ApiUser userA = createUser("follower");
         ApiUser userB = createUser("followee");
 
-        int status = followUser(userA.username, userB.username);
+        int status = anonymous.follow(userA.username, userB.username);
         assertStatus(HTTP_OK, status, "Follow (redirect to contact.html followed)");
     }
 
@@ -75,7 +76,7 @@ class TestApiSocialGraph extends BaseApiClass {
 
         followOrFail(userA, userC);
 
-        int status = unfollowUser(userA.username, userB.username);
+        int status = anonymous.unfollow(userA.username, userB.username);
         assertStatus(HTTP_OK, status, "Unfollowing a non-followed user");
 
         List<Followee> followees = userA.followees();
@@ -114,7 +115,7 @@ class TestApiSocialGraph extends BaseApiClass {
                 () -> assertAnyMatch(before, f -> f.getFolloweeId() == userC.userId, "C must be followed initially")
         );
 
-        int status = unfollowUser(userA.username, userB.username);
+        int status = anonymous.unfollow(userA.username, userB.username);
         assertStatus(HTTP_OK, status, "Unfollow");
 
         List<Followee> after = userA.followees();
@@ -145,7 +146,7 @@ class TestApiSocialGraph extends BaseApiClass {
         // Known quirk: self-follow is accepted and the user becomes its own follower and followee.
         ApiUser user = createUser("selfie");
 
-        assertStatus(HTTP_OK, followUser(user.username, user.username), "Following oneself");
+        assertStatus(HTTP_OK, anonymous.follow(user.username, user.username), "Following oneself");
         assertAll(
                 () -> assertAnyMatch(user.followees(), f -> f.getFolloweeId() == user.userId,
                         "The user must appear in its own followee list"),
@@ -162,11 +163,11 @@ class TestApiSocialGraph extends BaseApiClass {
     void testAPIFollowUnknownUserFails() throws IOException {
         // Known quirk: an unregistered user on either side is reported as HTTP 500 rather than a 4xx.
         ApiUser user = createUser("fu");
-        String ghost = "ghost" + unique();
+        String ghost = "ghost" + Unique.next();
 
         assertAll(
-                () -> assertStatus(HTTP_SERVER_ERROR, followUser(user.username, ghost), "Following an unknown user"),
-                () -> assertStatus(HTTP_SERVER_ERROR, followUser(ghost, user.username), "Following as an unknown user")
+                () -> assertStatus(HTTP_SERVER_ERROR, anonymous.follow(user.username, ghost), "Following an unknown user"),
+                () -> assertStatus(HTTP_SERVER_ERROR, anonymous.follow(ghost, user.username), "Following as an unknown user")
         );
     }
 

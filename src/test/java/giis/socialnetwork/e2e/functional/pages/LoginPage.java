@@ -11,7 +11,6 @@ public class LoginPage extends BasePage {
     private static final By PASSWORD = By.name("password");
     private static final By LOGIN_BTN = By.cssSelector("input[name='login']");
     private static final By SIGN_UP = By.linkText("Sign Up");
-    private static final By NAVBAR_BRAND = By.cssSelector("a.navbar-brand");
     private static final By BODY = By.tagName("body");
 
     public LoginPage(WebDriver driver, Waiter waiter, String sutUrl) {
@@ -32,10 +31,7 @@ public class LoginPage extends BasePage {
     }
 
     public MainPage login(String username, String password) {
-        waitUntilLoaded();
-        fill(USERNAME, username);
-        fill(PASSWORD, password);
-        click(LOGIN_BTN);
+        attemptLogin(username, password);
         MainPage main = new MainPage(driver, waiter, sutUrl);
         main.waitUntilLoaded();
         return main;

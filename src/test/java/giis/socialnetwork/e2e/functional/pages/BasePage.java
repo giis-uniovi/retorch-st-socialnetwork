@@ -8,8 +8,12 @@ import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
+import java.util.List;
+
 /** Base page object: driver, waiter, SUT URL and common navigation/interaction helpers. */
 public abstract class BasePage {
+
+    protected static final By NAVBAR_BRAND = By.cssSelector("a.navbar-brand");
 
     protected final WebDriver driver;
     protected final Waiter waiter;
@@ -63,7 +67,7 @@ public abstract class BasePage {
 
     /** True if the element exists and is displayed; false if it is absent. */
     protected boolean isDisplayed(By locator) {
-        java.util.List<WebElement> found = driver.findElements(locator);
+        List<WebElement> found = driver.findElements(locator);
         return !found.isEmpty() && found.get(0).isDisplayed();
     }
 

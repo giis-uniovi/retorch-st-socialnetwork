@@ -17,7 +17,7 @@ public abstract class TimelinePage extends BasePage {
     }
 
     @Override
-    protected By loadedMarker() {return By.cssSelector("a.navbar-brand");}
+    protected By loadedMarker() {return NAVBAR_BRAND;}
 
     /** Waits for a post with the given text, refreshing and retrying (timeline is eventually consistent). */
     public void waitForPost(String text) {

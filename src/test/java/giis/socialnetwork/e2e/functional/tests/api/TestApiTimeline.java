@@ -3,6 +3,7 @@ package giis.socialnetwork.e2e.functional.tests.api;
 import giis.retorch.annotations.AccessMode;
 import giis.socialnetwork.e2e.functional.common.ApiUser;
 import giis.socialnetwork.e2e.functional.common.BaseApiClass;
+import giis.socialnetwork.e2e.functional.common.Unique;
 import giis.socialnetwork.e2e.functional.dto.Post;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -29,7 +30,7 @@ class TestApiTimeline extends BaseApiClass {
     void testAPIHomeTimelineReturnsArray() throws IOException {
         ApiUser reader = createUser("htreader");
 
-        List<Post> timeline = readHomeTimeline(reader.userId);
+        List<Post> timeline = anonymous.homeTimeline(reader.userId);
         assertEquals(0, timeline.size(), "A fresh user's home timeline must be empty");
     }
 
@@ -45,7 +46,7 @@ class TestApiTimeline extends BaseApiClass {
 
         followOrFail(follower, author);
 
-        String uniqueText = "HTpost" + unique();
+        String uniqueText = "HTpost" + Unique.next();
         composePostOrFail(author, uniqueText);
 
         awaitHomeTimelinePost(follower.userId, uniqueText);
@@ -61,12 +62,12 @@ class TestApiTimeline extends BaseApiClass {
         ApiUser author = createUser("ownauthor");
         ApiUser follower = addFollower(author);
 
-        String uniqueText = "OwnPost" + unique();
+        String uniqueText = "OwnPost" + Unique.next();
         composePostOrFail(author, uniqueText);
 
         awaitHomeTimelinePost(follower.userId, uniqueText);
 
-        List<Post> authorTimeline = readHomeTimeline(author.userId);
+        List<Post> authorTimeline = anonymous.homeTimeline(author.userId);
         assertNoneMatch(authorTimeline, p -> uniqueText.equals(p.getText()),
                 "The home timeline must not include the reader's own posts");
     }
@@ -88,8 +89,8 @@ class TestApiTimeline extends BaseApiClass {
         List<Post> all = awaitHomeTimeline(follower.userId, "all three posts", timeline -> timeline.size() >= 3);
         assertEquals(3, all.size(), "The home timeline must contain exactly the three posts");
 
-        List<Post> firstPage = readHomeTimeline(follower.userId, 0, 2);
-        List<Post> secondPage = readHomeTimeline(follower.userId, 2, 10);
+        List<Post> firstPage = anonymous.homeTimeline(follower.userId, 0, 2);
+        List<Post> secondPage = anonymous.homeTimeline(follower.userId, 2, 10);
         assertAll(
                 () -> assertEquals(2, firstPage.size(),
                         "start=0&stop=2 must return exactly two posts (stop is exclusive)"),
@@ -121,14 +122,14 @@ class TestApiTimeline extends BaseApiClass {
         ApiUser leaver = addFollower(author);
         ApiUser stayer = addFollower(author);
 
-        assertStatus(HTTP_OK, unfollowUser(leaver.username, author.username), "Unfollow");
+        assertStatus(HTTP_OK, anonymous.unfollow(leaver.username, author.username), "Unfollow");
 
-        String uniqueText = "AfterUnfollow" + unique();
+        String uniqueText = "AfterUnfollow" + Unique.next();
         composePostOrFail(author, uniqueText);
 
         // Wait for the remaining follower first, so the negative check on the leaver is not a blind wait.
         awaitHomeTimelinePost(stayer.userId, uniqueText);
-        assertNoneMatch(readHomeTimeline(leaver.userId), p -> uniqueText.equals(p.getText()),
+        assertNoneMatch(anonymous.homeTimeline(leaver.userId), p -> uniqueText.equals(p.getText()),
                 "A post composed after the unfollow must not reach the former follower");
     }
 
@@ -145,8 +146,8 @@ class TestApiTimeline extends BaseApiClass {
         followOrFail(reader, first);
         followOrFail(reader, second);
 
-        String firstText = "FromFirst" + unique();
-        String secondText = "FromSecond" + unique();
+        String firstText = "FromFirst" + Unique.next();
+        String secondText = "FromSecond" + Unique.next();
         composePostOrFail(first, firstText);
         awaitHomeTimelinePost(reader.userId, firstText);
         composePostOrFail(second, secondText);

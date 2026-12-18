@@ -17,12 +17,7 @@ public final class ApiAssert {
     }
 
     public static <T> boolean anyMatch(List<T> items, Predicate<? super T> condition) {
-        for (T item : items) {
-            if (condition.test(item)) {
-                return true;
-            }
-        }
-        return false;
+        return items.stream().anyMatch(condition);
     }
 
     public static <T> void assertAnyMatch(List<T> items, Predicate<? super T> condition, String message) {

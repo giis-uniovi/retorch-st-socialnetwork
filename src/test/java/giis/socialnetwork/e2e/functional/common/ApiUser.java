@@ -21,6 +21,14 @@ public final class ApiUser {
         this.api = api;
     }
 
+    /** Composes a post as this user (HTTP 500 if the user has no follower). */
+    public int compose(String text) throws IOException {return api.compose(username, userId, text);}
+
+    /** Composes a post with media; {@code mediaIds}/{@code mediaTypes} are JSON array strings. */
+    public int compose(String text, String mediaIds, String mediaTypes) throws IOException {
+        return api.compose(username, userId, text, mediaIds, mediaTypes);
+    }
+
     public List<Follower> followers() throws IOException {return api.followers();}
 
     public List<Followee> followees() throws IOException {return api.followees();}

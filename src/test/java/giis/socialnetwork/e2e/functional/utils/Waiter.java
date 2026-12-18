@@ -1,6 +1,5 @@
 package giis.socialnetwork.e2e.functional.utils;
 
-import giis.socialnetwork.e2e.functional.common.SutConfig;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.ExpectedCondition;
@@ -16,9 +15,9 @@ public class Waiter {
     private final WebDriverWait genericWaiter;
     private final WebDriverWait navWaiter;
 
-    public Waiter(WebDriver driver) {
-        genericWaiter = new WebDriverWait(driver, Duration.ofSeconds(SutConfig.waitSeconds()));
-        navWaiter = new WebDriverWait(driver, Duration.ofSeconds(SutConfig.navWaitSeconds()));
+    public Waiter(WebDriver driver, int waitSeconds, int navWaitSeconds) {
+        genericWaiter = new WebDriverWait(driver, Duration.ofSeconds(waitSeconds));
+        navWaiter = new WebDriverWait(driver, Duration.ofSeconds(navWaitSeconds));
     }
 
     /** Waits with the default (short) timeout. */

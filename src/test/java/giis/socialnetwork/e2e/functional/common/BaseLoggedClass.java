@@ -9,7 +9,6 @@ import giis.socialnetwork.e2e.functional.pages.LoginPage;
 import giis.socialnetwork.e2e.functional.pages.MainPage;
 import giis.socialnetwork.e2e.functional.pages.SignupPage;
 import giis.socialnetwork.e2e.functional.utils.Waiter;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.TestInfo;
@@ -46,7 +45,7 @@ public class BaseLoggedClass {
         log.debug("Global browser setup complete. SUT: {}", sutUrl);
     }
 
-    protected static void setupBrowser() throws IOException {
+    private static void setupBrowser() throws IOException {
         boolean remote = System.getenv("SELENOID_PRESENT") != null;
         // locally, skip Chrome's proxy auto-detection (adds ~20 s to the first navigation of every new browser)
         String[] args = remote
@@ -65,14 +64,7 @@ public class BaseLoggedClass {
     void setup(TestInfo testInfo) {
         log.debug("Starting setup for test: {}", testInfo.getDisplayName());
         driver = seleManager.getDriver();
-        waiter = new Waiter(driver);
-        driver.get(sutUrl + "/index.html");
-    }
-
-    @AfterEach
-    void tearDown(TestInfo testInfo) {
-        log.debug("Tearing down test: {}", testInfo.getDisplayName());
-        driver.get(sutUrl + "/index.html");
+        waiter = new Waiter(driver, SutConfig.waitSeconds(), SutConfig.navWaitSeconds());
     }
 
 
@@ -83,11 +75,7 @@ public class BaseLoggedClass {
     /** Registers {@code user} through the HTTP API (fast fixture) and returns the numeric user id. */
     protected long registerViaApi(TestUser user) {
         try (SocialNetworkApi api = new SocialNetworkApi(sutUrl)) {
-            int status = api.register("E2E", "User", user.username, user.password);
-            if (status != 200) {
-                throw new IllegalStateException("API registration of " + user.username + " failed with HTTP " + status);
-            }
-            return api.login(user.username, user.password);
+            return api.registerAndLogin(user, "E2E", "User");
         } catch (IOException e) {
             throw new UncheckedIOException("API fixture failed for " + user.username, e);
         }

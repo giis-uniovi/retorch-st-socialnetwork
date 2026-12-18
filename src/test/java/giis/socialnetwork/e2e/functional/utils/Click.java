@@ -1,6 +1,5 @@
 package giis.socialnetwork.e2e.functional.utils;
 
-import giis.socialnetwork.e2e.functional.common.ElementNotClickableException;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
