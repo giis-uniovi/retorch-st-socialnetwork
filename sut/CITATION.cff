@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata. This is a detached fork of the original project."
+title: "DeathStarBench: Social Network"
+type: software
+abstract: >-
+  A social network with unidirectional follow relationships, implemented with loosely-coupled
+  microservices that communicate via Thrift RPCs. It is part of the DeathStarBench open-source benchmark
+  suite. This directory holds the fork used as system under test of the RETORCH Social Network
+  demonstrator.
+authors:
+  - name: "DeathStarBench contributors"
+repository-code: "https://github.com/delimitrou/DeathStarBench"
+url: "https://github.com/delimitrou/DeathStarBench"
+license: Apache-2.0
+keywords:
+  - microservices
+  - social network
+  - Thrift
+  - benchmark
