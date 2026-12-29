@@ -7,14 +7,12 @@ import giis.socialnetwork.e2e.functional.common.BaseLoggedClass;
 import giis.socialnetwork.e2e.functional.common.TestUser;
 import giis.socialnetwork.e2e.functional.pages.ContactPage;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 
-@Tag("ui")
 class TestSocialGraph extends BaseLoggedClass {
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
@@ -33,7 +31,7 @@ class TestSocialGraph extends BaseLoggedClass {
 
         ContactPage contact = registerAndLogin(userA).goToContacts();
 
-        // Follow both: an empty get_followee returns HTTP 500
+        // Follow both, so that unfollowing one still leaves a list to check
         contact.followUser(userB.username).followUser(userC.username);
         contact.waitForFolloweeCount(2);
         assertEquals(new HashSet<>(Arrays.asList(idB, idC)), new HashSet<>(contact.followeeIds()),

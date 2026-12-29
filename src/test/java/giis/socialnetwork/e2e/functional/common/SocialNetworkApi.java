@@ -1,30 +1,21 @@
 package giis.socialnetwork.e2e.functional.common;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import giis.socialnetwork.e2e.functional.dto.ApiJson;
-import giis.socialnetwork.e2e.functional.dto.Followee;
-import giis.socialnetwork.e2e.functional.dto.Follower;
 import giis.socialnetwork.e2e.functional.dto.Post;
-import org.apache.http.NameValuePair;
-import org.apache.http.cookie.Cookie;
-import org.apache.http.message.BasicNameValuePair;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.Closeable;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.OptionalLong;
+import java.util.stream.Collectors;
 
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_OK;
 
 /** Typed facade over the Social Network HTTP API; one instance is one session (the login cookie is per instance). */
 public class SocialNetworkApi implements Closeable {
-
-    private static final Logger log = LoggerFactory.getLogger(SocialNetworkApi.class);
 
     private static final String REGISTER = "/api/user/register";
     private static final String LOGIN = "/api/user/login";
@@ -44,20 +35,20 @@ public class SocialNetworkApi implements Closeable {
         this.client = new ApiClient(sutUrl);
     }
 
-    /** {@code POST /api/user/register}: 200 on success, 400 when a field is missing. */
-    public int register(String firstName, String lastName, String username, String password) throws IOException {
-        int status = register(registerPayload(firstName, lastName, username, password));
-        log.debug("Registered user '{}': HTTP {}", username, status);
-        return status;
+    /** {@code POST /api/user/register}: 200 on success. */
+    public int register(String username, String password) {
+        return client.postForm(REGISTER, "first_name", "E2E", "last_name", "User",
+                "username", username, "password", password);
     }
 
-    public int register(List<NameValuePair> form) throws IOException {
-        return client.postFormStatus(REGISTER, form);
+    /** Register request with {@code first_name} omitted (HTTP 400). */
+    public int registerWithoutFirstName(String username, String password) {
+        return client.postForm(REGISTER, "last_name", "User", "username", username, "password", password);
     }
 
     /** Registers {@code user} and logs in with this session; throws {@link IllegalStateException} unless registration returns 200. */
-    public long registerAndLogin(TestUser user, String firstName, String lastName) throws IOException {
-        int status = register(firstName, lastName, user.username, user.password);
+    public long registerAndLogin(TestUser user) {
+        int status = register(user.username, user.password);
         if (status != HTTP_OK) {
             throw new IllegalStateException("Registering user '" + user.username + "' returned HTTP " + status);
         }
@@ -65,131 +56,96 @@ public class SocialNetworkApi implements Closeable {
     }
 
     /** Logs in and returns the {@code user_id} from the JWT; throws {@link IllegalStateException} if no token is issued. */
-    public long login(String username, String password) throws IOException {
+    public long login(String username, String password) {
         OptionalLong userId = tryLogin(username, password);
         if (!userId.isPresent()) {
             throw new IllegalStateException("No login_token cookie after login for user: " + username);
         }
-        log.debug("Logged in as '{}', user_id={}", username, userId.getAsLong());
         return userId.getAsLong();
     }
 
     /** Login attempt (clears cookies first); empty when no {@code login_token} cookie is set. */
-    public OptionalLong tryLogin(String username, String password) throws IOException {
+    public OptionalLong tryLogin(String username, String password) {
         client.clearCookies();
-        client.postFormStatus(LOGIN, loginPayload(username, password));
-        Cookie token = client.findCookie(LOGIN_COOKIE);
-        return token == null ? OptionalLong.empty() : OptionalLong.of(parseUserIdFromJwt(token.getValue()));
+        loginStatus(username, password);
+        String token = client.cookieValue(LOGIN_COOKIE);
+        return token == null ? OptionalLong.empty() : OptionalLong.of(parseUserIdFromJwt(token));
     }
 
     /** Login status only; login.lua reports an authentication failure as HTTP 500. */
-    public int loginStatus(String username, String password) throws IOException {return client.postFormStatus(LOGIN, loginPayload(username, password));}
+    public int loginStatus(String username, String password) {return client.postForm(LOGIN, "username", username, "password", password);}
 
     /** {@code POST /api/user/follow} (no auth required): 200 on success. */
-    public int follow(String userName, String followeeName) throws IOException {
-        int status = client.postFormStatus(FOLLOW, followFormPayload(userName, followeeName));
-        log.debug("'{}' follows '{}': HTTP {}", userName, followeeName, status);
-        return status;
+    public int follow(String userName, String followeeName) {
+        return client.postForm(FOLLOW, "user_name", userName, "followee_name", followeeName);
     }
 
     /** {@code POST /api/user/unfollow} (no auth required): 200, also when the user was not followed. */
-    public int unfollow(String userName, String followeeName) throws IOException {
-        int status = client.postFormStatus(UNFOLLOW, followFormPayload(userName, followeeName));
-        log.debug("'{}' unfollows '{}': HTTP {}", userName, followeeName, status);
-        return status;
+    public int unfollow(String userName, String followeeName) {
+        return client.postForm(UNFOLLOW, "user_name", userName, "followee_name", followeeName);
     }
 
     /** {@code GET /api/user/get_follower} for the logged-in user (needs the login cookie). */
-    public List<Follower> followers() throws IOException {return ApiJson.parseList(client.getJsonArray(GET_FOLLOWER), Follower.class);}
+    public List<Long> followerIds() {return ids(GET_FOLLOWER, "follower_id");}
 
     /** {@code GET /api/user/get_followee} for the logged-in user (needs the login cookie). */
-    public List<Followee> followees() throws IOException {return ApiJson.parseList(client.getJsonArray(GET_FOLLOWEE), Followee.class);}
+    public List<Long> followeeIds() {return ids(GET_FOLLOWEE, "followee_id");}
 
     /** Status of get_followee for the logged-in user; 500 when the user has no followee (known quirk). */
-    public int followeesStatus() throws IOException {return client.getStatus(GET_FOLLOWEE);}
+    public int followeesStatus() {return client.getStatus(GET_FOLLOWEE);}
 
     /** Status of get_follower; 401 without a login cookie. */
-    public int followersStatus() throws IOException {return client.getStatus(GET_FOLLOWER);}
+    public int followersStatus() {return client.getStatus(GET_FOLLOWER);}
 
     /** {@code POST /wrk2-api/post/compose}: 200 on success (HTTP 500 if the author has no follower). */
-    public int compose(String username, long userId, String text) throws IOException {return compose(username, userId, text, "[]", "[]");}
+    public int compose(String username, long userId, String text) {return compose(username, userId, text, "[]", "[]");}
 
     /** Compose with media; {@code mediaIds}/{@code mediaTypes} are JSON array strings, e.g. {@code ["png"]}. */
-    public int compose(String username, long userId, String text, String mediaIds, String mediaTypes)
-            throws IOException {
-        int status = client.postFormStatus(COMPOSE, composePayload(username, userId, text, mediaIds, mediaTypes));
-        log.debug("Composed post for user '{}': HTTP {}", username, status);
-        return status;
+    public int compose(String username, long userId, String text, String mediaIds, String mediaTypes) {
+        return client.postForm(COMPOSE, "username", username, "user_id", String.valueOf(userId), "text", text,
+                "media_ids", mediaIds, "media_types", mediaTypes, "post_type", "0");
     }
 
     /** First page ({@code 0..10}) of the user timeline. */
-    public List<Post> userTimeline(long userId) throws IOException {return userTimeline(userId, 0, DEFAULT_PAGE_STOP);}
+    public List<Post> userTimeline(long userId) {return userTimeline(userId, 0, DEFAULT_PAGE_STOP);}
 
     /** User timeline, newest first, {@code stop} exclusive. */
-    public List<Post> userTimeline(long userId, int start, int stop) throws IOException {
-        return ApiJson.parseList(client.getJsonArray(timelinePath(USER_TIMELINE_READ, userId, start, stop)), Post.class);
+    public List<Post> userTimeline(long userId, int start, int stop) {
+        return ApiJson.parseList(client.getBody(timelinePath(USER_TIMELINE_READ, userId, start, stop)), Post.class);
     }
 
     /** First page ({@code 0..10}) of the home timeline. */
-    public List<Post> homeTimeline(long userId) throws IOException {return homeTimeline(userId, 0, DEFAULT_PAGE_STOP);}
+    public List<Post> homeTimeline(long userId) {return homeTimeline(userId, 0, DEFAULT_PAGE_STOP);}
 
     /** Home timeline (followed users' posts), newest first; an empty-object body yields an empty list. */
-    public List<Post> homeTimeline(long userId, int start, int stop) throws IOException {
-        return ApiJson.parseList(client.getJsonArray(timelinePath(HOME_TIMELINE_READ, userId, start, stop)), Post.class);
+    public List<Post> homeTimeline(long userId, int start, int stop) {
+        return ApiJson.parseList(client.getBody(timelinePath(HOME_TIMELINE_READ, userId, start, stop)), Post.class);
     }
 
     /** Status without params (HTTP 400). */
-    public int userTimelineStatusWithoutParams() throws IOException {return client.getStatus(USER_TIMELINE_READ);}
+    public int userTimelineStatusWithoutParams() {return client.getStatus(USER_TIMELINE_READ);}
 
     /** Status without params (HTTP 400). */
-    public int homeTimelineStatusWithoutParams() throws IOException {return client.getStatus(HOME_TIMELINE_READ);}
+    public int homeTimelineStatusWithoutParams() {return client.getStatus(HOME_TIMELINE_READ);}
 
     @Override
     public void close() {
         client.close();
     }
 
+    private List<Long> ids(String path, String field) {
+        return ApiJson.parseList(client.getBody(path), JsonObject.class).stream()
+                .map(entry -> entry.get(field).getAsLong())
+                .collect(Collectors.toList());
+    }
+
     private static String timelinePath(String base, long userId, int start, int stop) {
         return base + "?user_id=" + userId + "&start=" + start + "&stop=" + stop;
     }
 
-    private static List<NameValuePair> registerPayload(String firstName, String lastName,
-                                                      String username, String password) {
-        return Arrays.<NameValuePair>asList(
-                new BasicNameValuePair("first_name", firstName),
-                new BasicNameValuePair("last_name", lastName),
-                new BasicNameValuePair("username", username),
-                new BasicNameValuePair("password", password));
-    }
-
-    private static List<NameValuePair> loginPayload(String username, String password) {
-        return Arrays.<NameValuePair>asList(
-                new BasicNameValuePair("username", username),
-                new BasicNameValuePair("password", password));
-    }
-
-    private static List<NameValuePair> followFormPayload(String userName, String followeeName) {
-        return Arrays.<NameValuePair>asList(
-                new BasicNameValuePair("user_name", userName),
-                new BasicNameValuePair("followee_name", followeeName));
-    }
-
-    private static List<NameValuePair> composePayload(String username, long userId, String text,
-                                                      String mediaIds, String mediaTypes) {
-        return Arrays.<NameValuePair>asList(
-                new BasicNameValuePair("username", username),
-                new BasicNameValuePair("user_id", String.valueOf(userId)),
-                new BasicNameValuePair("text", text),
-                new BasicNameValuePair("media_ids", mediaIds),
-                new BasicNameValuePair("media_types", mediaTypes),
-                new BasicNameValuePair("post_type", "0"));
-    }
-
     /** Reads {@code user_id} from the JWT payload (signature not verified). */
-    static long parseUserIdFromJwt(String jwt) {
+    private static long parseUserIdFromJwt(String jwt) {
         String payload = jwt.split("\\.")[1];
-        int padding = (4 - payload.length() % 4) % 4;
-        payload = payload + "===".substring(0, padding);
         String json = new String(Base64.getUrlDecoder().decode(payload), StandardCharsets.UTF_8);
         return JsonParser.parseString(json).getAsJsonObject().get("user_id").getAsLong();
     }

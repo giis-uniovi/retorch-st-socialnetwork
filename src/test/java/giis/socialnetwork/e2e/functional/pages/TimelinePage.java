@@ -28,8 +28,7 @@ public abstract class TimelinePage extends BasePage {
                 return;
             } catch (TimeoutException e) {
                 if (attempt == MAX_REFRESH_RETRIES) {
-                    throw new TimeoutException(
-                            "Post '" + text + "' not found after " + MAX_REFRESH_RETRIES + " retries: " + e.getMessage(), e);
+                    throw e;
                 }
                 driver.navigate().refresh();
                 waitUntilLoaded();

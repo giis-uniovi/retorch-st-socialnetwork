@@ -11,15 +11,15 @@ import giis.socialnetwork.e2e.functional.pages.SignupPage;
 import giis.socialnetwork.e2e.functional.utils.Waiter;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.TestInfo;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.openqa.selenium.WebDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 
+@Tag("ui")
 @ExtendWith(LifecycleJunit5.class)
 public class BaseLoggedClass {
 
@@ -61,8 +61,7 @@ public class BaseLoggedClass {
     }
 
     @BeforeEach
-    void setup(TestInfo testInfo) {
-        log.debug("Starting setup for test: {}", testInfo.getDisplayName());
+    void setup() {
         driver = seleManager.getDriver();
         waiter = new Waiter(driver, SutConfig.waitSeconds(), SutConfig.navWaitSeconds());
     }
@@ -75,9 +74,7 @@ public class BaseLoggedClass {
     /** Registers {@code user} through the HTTP API (fast fixture) and returns the numeric user id. */
     protected long registerViaApi(TestUser user) {
         try (SocialNetworkApi api = new SocialNetworkApi(sutUrl)) {
-            return api.registerAndLogin(user, "E2E", "User");
-        } catch (IOException e) {
-            throw new UncheckedIOException("API fixture failed for " + user.username, e);
+            return api.registerAndLogin(user);
         }
     }
 

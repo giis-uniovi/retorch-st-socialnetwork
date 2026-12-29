@@ -35,7 +35,7 @@
                 const Http = new XMLHttpRequest();
                 const url = globalThis.location.origin + '/api/post/compose';
                 Http.open("POST", url, true);
-                let body = "post_type=0&text=" + document.getElementById('post_text').value;
+                let body = "post_type=0&text=" + encodeURIComponent(document.getElementById('post_text').value);
                 Http.onreadystatechange = function () {
                     if (this.readyState === 4 && this.status === 200) {
                         console.log(Http.responseText);

@@ -16,7 +16,7 @@ public final class ApiAssert {
         assertEquals(expected, actual, what + " must return HTTP " + expected + " but was " + actual);
     }
 
-    public static <T> boolean anyMatch(List<T> items, Predicate<? super T> condition) {
+    private static <T> boolean anyMatch(List<T> items, Predicate<? super T> condition) {
         return items.stream().anyMatch(condition);
     }
 

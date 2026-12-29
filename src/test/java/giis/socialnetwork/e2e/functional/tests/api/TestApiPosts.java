@@ -10,14 +10,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 
 import static giis.socialnetwork.e2e.functional.utils.ApiAssert.assertAnyMatch;
 import static giis.socialnetwork.e2e.functional.utils.ApiAssert.assertNoneMatch;
 import static giis.socialnetwork.e2e.functional.utils.ApiAssert.assertStatus;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_OK;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_BAD_REQUEST;
+import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_BAD_REQUEST;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,7 +24,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** API tests for {@code POST /wrk2-api/post/compose} and {@code GET /wrk2-api/user-timeline/read}. */
-@Tag("api")
 class TestApiPosts extends BaseApiClass {
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
@@ -33,7 +31,7 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "social-graph", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @Test
     @DisplayName("TestAPIComposePost")
-    void testAPIComposePost() throws IOException {
+    void testAPIComposePost() {
         ApiUser author = createAuthorWithFollower("compose");
 
         int status = author.compose("Hello from API test " + Unique.next());
@@ -45,23 +43,20 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIReadUserTimeline")
-    void testAPIReadUserTimeline() throws IOException {
+    void testAPIReadUserTimeline() {
         ApiUser user = createUser("timeline");
         String postText = "Timeline test post " + Unique.next();
 
-        // No social-graph resource in @AccessMode, so no follower is arranged and the compose status is ignored.
-        user.compose(postText);
+        assertStatus(HTTP_OK, user.compose(postText), "Compose post without followers");
 
-        List<Post> timeline = anonymous.userTimeline(user.userId);
-        assertFalse(timeline.isEmpty(), "User timeline must contain at least one post after composing");
-
-        Post post = timeline.get(0);
+        Post post = newestPost(user);
         assertAll(
                 () -> assertNotNull(post.getPostId(), "Post must have 'post_id'"),
                 () -> assertNotNull(post.getCreator(), "Post must have 'creator'"),
                 () -> assertNotNull(post.getText(), "Post must have 'text'"),
                 () -> assertNotNull(post.getTimestamp(), "Post must have 'timestamp'")
         );
+        assertEquals(postText, post.getText(), "Post text must be the composed one");
         assertEquals(user.username, post.getCreator().getUsername(),
                 "Post creator username must match the author");
     }
@@ -71,24 +66,21 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIComposePostWithMentionPopulatesUserMentions")
-    void testAPIComposePostWithMentionPopulatesUserMentions() throws IOException {
+    void testAPIComposePostWithMentionPopulatesUserMentions() {
         ApiUser author = createUser("mentionauthor");
         ApiUser mentioned = createUser("mentioned");
 
-        // No social-graph resource in @AccessMode, so no follower is arranged and the compose status is ignored.
-        author.compose("hi @" + mentioned.username + " " + Unique.next());
+        assertStatus(HTTP_OK, author.compose("hi @" + mentioned.username + " " + Unique.next()),
+                "Compose post with a mention");
 
-        List<Post> timeline = anonymous.userTimeline(author.userId);
-        assertFalse(timeline.isEmpty(), "Author timeline must contain the composed post");
-
-        assertAnyMatch(timeline.get(0).getUserMentions(), m -> mentioned.username.equals(m.getUsername()),
+        assertAnyMatch(newestPost(author).getUserMentions(), m -> mentioned.username.equals(m.getUsername()),
                 "Mentioned user '" + mentioned.username + "' must appear in the post's user_mentions");
     }
 
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIReadUserTimelineBadRequest")
-    void testAPIReadUserTimelineBadRequest() throws IOException {
+    void testAPIReadUserTimelineBadRequest() {
         int status = anonymous.userTimelineStatusWithoutParams();
         assertStatus(HTTP_BAD_REQUEST, status, "Timeline read without required params");
     }
@@ -99,7 +91,7 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIUserTimelinePagination")
-    void testAPIUserTimelinePagination() throws IOException {
+    void testAPIUserTimelinePagination() {
         ApiUser author = createAuthorWithFollower("paging");
 
         for (int i = 1; i <= 3; i++) {
@@ -131,7 +123,7 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIComposePostWithMediaAttachesMedia")
-    void testAPIComposePostWithMediaAttachesMedia() throws IOException {
+    void testAPIComposePostWithMediaAttachesMedia() {
         ApiUser author = createAuthorWithFollower("media");
 
         String mediaId = "123456789012345678";
@@ -139,9 +131,7 @@ class TestApiPosts extends BaseApiClass {
                 "[\"" + mediaId + "\"]", "[\"png\"]");
         assertStatus(HTTP_OK, status, "Compose with media");
 
-        List<Post> timeline = anonymous.userTimeline(author.userId);
-        assertFalse(timeline.isEmpty(), "Timeline must contain the composed post");
-        assertAnyMatch(timeline.get(0).getMedia(), m -> mediaId.equals(m.getMediaId()), "The post's media list must contain the attached media id");
+        assertAnyMatch(newestPost(author).getMedia(), m -> mediaId.equals(m.getMediaId()), "The post's media list must contain the attached media id");
     }
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
@@ -150,14 +140,12 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIComposePostShortensUrls")
-    void testAPIComposePostShortensUrls() throws IOException {
+    void testAPIComposePostShortensUrls() {
         ApiUser author = createAuthorWithFollower("urls");
 
         composePostOrFail(author, "check http://example.com/page" + Unique.next() + " out");
 
-        List<Post> timeline = anonymous.userTimeline(author.userId);
-        assertFalse(timeline.isEmpty(), "Timeline must contain the composed post");
-        Post post = timeline.get(0);
+        Post post = newestPost(author);
         List<Url> urls = post.getUrls();
         assertFalse(urls.isEmpty(), "The post must contain a shortened URL entry");
         String shortened = urls.get(0).getShortenedUrl();
@@ -174,7 +162,7 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIReadUserTimelineWithoutPostsIsEmpty")
-    void testAPIReadUserTimelineWithoutPostsIsEmpty() throws IOException {
+    void testAPIReadUserTimelineWithoutPostsIsEmpty() {
         ApiUser user = createUser("noposts");
 
         assertTrue(anonymous.userTimeline(user.userId).isEmpty(), "A user without posts must have an empty timeline");
@@ -186,7 +174,7 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIComposePostWithEmptyTextBadRequest")
-    void testAPIComposePostWithEmptyTextBadRequest() throws IOException {
+    void testAPIComposePostWithEmptyTextBadRequest() {
         ApiUser author = createAuthorWithFollower("empty");
 
         assertStatus(HTTP_BAD_REQUEST, author.compose(""), "Compose with empty text");
@@ -199,7 +187,7 @@ class TestApiPosts extends BaseApiClass {
     @Tag("known-quirk")
     @Test
     @DisplayName("TestAPIComposePostWithMismatchedMediaIsSilentlyDropped")
-    void testAPIComposePostWithMismatchedMediaIsSilentlyDropped() throws IOException {
+    void testAPIComposePostWithMismatchedMediaIsSilentlyDropped() {
         // Known quirk: media_ids/media_types of different length answer HTTP 200 but the post is never stored.
         ApiUser author = createAuthorWithFollower("badmedia");
         String lostText = "Lost " + Unique.next();
@@ -222,11 +210,18 @@ class TestApiPosts extends BaseApiClass {
     @AccessMode(resID = "user-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIUserTimelinePaginationBeyondSizeIsEmpty")
-    void testAPIUserTimelinePaginationBeyondSizeIsEmpty() throws IOException {
+    void testAPIUserTimelinePaginationBeyondSizeIsEmpty() {
         ApiUser author = createAuthorWithFollower("beyond");
         composePostOrFail(author, "Only post " + Unique.next());
 
         assertTrue(anonymous.userTimeline(author.userId, 5, 10).isEmpty(),
                 "A page that starts beyond the timeline size must be empty");
+    }
+
+    /** First post of the author's user timeline, which must not be empty. */
+    private Post newestPost(ApiUser author) {
+        List<Post> timeline = anonymous.userTimeline(author.userId);
+        assertFalse(timeline.isEmpty(), "User timeline must contain the composed post");
+        return timeline.get(0);
     }
 }

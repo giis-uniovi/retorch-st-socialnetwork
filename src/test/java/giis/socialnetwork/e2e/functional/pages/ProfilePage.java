@@ -12,7 +12,6 @@ public class ProfilePage extends TimelinePage {
 
     public ProfilePage open() {
         navigate("/profile.html");
-        waitUntilLoaded();
         return this;
     }
 }

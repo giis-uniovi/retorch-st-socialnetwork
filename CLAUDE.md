@@ -95,7 +95,7 @@ compiled inside the image; nothing under `sut/` is hot-reloaded reliably.
 
 | Path | What it is |
 |------|------------|
-| `src/test/java/giis/socialnetwork/e2e/functional/` | The E2E suite: `tests/` (Selenium UI), `tests/api/` (HTTP API), `pages/` (page objects), `common/` (base classes), `utils/` (waits/clicks) |
+| `src/test/java/giis/socialnetwork/e2e/functional/` | The E2E suite: `tests/` (Selenium UI), `tests/api/` (HTTP API), `pages/` (page objects), `common/` (base classes), `utils/` (waits, API assertions) |
 | `src/test/resources/test.properties` | `BROWSER_USER=CHROME`, `LOCALHOST_URL=http://localhost:8080` (fallback SUT URL) |
 | `sut/` | The SUT (DeathStarBench fork). **Read [`sut/CLAUDE.md`](sut/CLAUDE.md)** |
 | `docker-compose.yml` | Whole SUT stack: 28 services, external network `jenkins_network`, container names prefixed `${TJOB_NAME}-`, only `nginx-thrift` publishes a host port (`${frontend_port}:8080`) |
@@ -163,11 +163,11 @@ Requires Docker Desktop running and the external network `jenkins_network` (the 
 ## Test-suite conventions
 
 - Unique test users are derived from `System.currentTimeMillis()`; API fixtures go through
-  `BaseApiClass.createUserWithName(label)`, UI fixtures through the `BaseLoggedClass` user helpers.
+  `BaseApiClass.createUser(label)`, UI fixtures through the `BaseLoggedClass` user helpers.
 - The SUT is **eventually consistent** on the home-timeline (async fan-out): API tests poll
-  (`TestApiTimeline`), UI tests retry-refresh (`Waiter.waitForPostText`). Don't replace polling with sleeps.
-- Respect the documented SUT quirks (see `sut/CLAUDE.md` → "Known bugs & quirks"): arrange **≥1 follower
-  before composing** (empty-`ZADD` 500), tolerate `{}` instead of `[]` for an empty home-timeline, and don't
+  (`TestApiTimeline`), UI tests retry-refresh (`TimelinePage.waitForPost`). Don't replace polling with sleeps.
+- Respect the documented SUT quirks (see `sut/CLAUDE.md` → "Known bugs & quirks"): tolerate `{}` instead of `[]`
+  for an empty home-timeline or follower/followee list, and don't
   re-navigate right after follow/unfollow form submits (redirect race).
 - Selenium UI tests have a rare Chrome flake on the signup navigation; on a single unexpected UI failure,
   re-run that class before suspecting a regression.

@@ -21,7 +21,7 @@ public class Post extends ApiDto {
     public Creator getCreator() {return creator;}
     public String getText() {return text;}
     public Long getTimestamp() {return timestamp;}
-    public List<UserMention> getUserMentions() {return orEmpty(userMentions);}
-    public List<Media> getMedia() {return orEmpty(media);}
-    public List<Url> getUrls() {return orEmpty(urls);}
+    public List<UserMention> getUserMentions() {return userMentions;}
+    public List<Media> getMedia() {return media;}
+    public List<Url> getUrls() {return urls;}
 }

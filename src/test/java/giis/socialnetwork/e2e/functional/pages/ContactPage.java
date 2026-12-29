@@ -4,6 +4,7 @@ import giis.socialnetwork.e2e.functional.utils.Waiter;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,11 +13,12 @@ public class ContactPage extends BasePage {
 
     private static final By FOLLOWER_LIST = By.id("follower-list");
     private static final By FOLLOWEE_LIST = By.id("followee-list");
-    // The follow and unfollow forms share duplicate element ids, so locate each by its form action.
-    private static final By FOLLOW_INPUT = By.cssSelector("form[action='api/user/follow'] input[name='followee_name']");
-    private static final By FOLLOW_SUBMIT = By.cssSelector("form[action='api/user/follow'] input[value='Follow']");
-    private static final By UNFOLLOW_INPUT = By.cssSelector("form[action='api/user/unfollow'] input[name='followee_name']");
-    private static final By UNFOLLOW_SUBMIT = By.cssSelector("form[action='api/user/unfollow'] input[value='Unfollow']");
+    private static final By FOLLOW_INPUT = By.id("followee-name");
+    private static final By FOLLOW_SUBMIT = By.cssSelector("#follow-form input[type='submit']");
+    private static final By UNFOLLOW_INPUT = By.id("unfollow-followee-name");
+    private static final By UNFOLLOW_SUBMIT = By.cssSelector("#unfollow-form input[type='submit']");
+    // contact.js copies the logged-in user name into this hidden field, after the forms are already rendered
+    private static final By USER_NAME_FILLED = By.cssSelector("#unfollow-user-name[value]:not([value='null'])");
     private static final By FOLLOWEE_IDS = By.cssSelector("#followee-list .followee-id");
 
     public ContactPage(WebDriver driver, Waiter waiter, String sutUrl) {
@@ -26,19 +28,22 @@ public class ContactPage extends BasePage {
     @Override
     protected By loadedMarker() {return By.id("followee-name");}
 
-    public ContactPage open() {
-        navigate("/contact.html");
-        waitUntilLoaded();
-        return this;
+    @Override
+    public void waitUntilLoaded() {
+        super.waitUntilLoaded();
+        waiter.navWaitUntil(ExpectedConditions.presenceOfElementLocated(USER_NAME_FILLED),
+                "Contact forms did not receive the user name");
     }
 
     public boolean isFollowerListDisplayed() {return isPresent(FOLLOWER_LIST);}
     public boolean isFolloweeListDisplayed() {return isPresent(FOLLOWEE_LIST);}
 
-    /** Submits a follow/unfollow form; no re-navigation, it would race the in-flight POST. */
+    /** Submits a follow/unfollow form and waits for the redirect; no re-navigation, it would race the in-flight POST. */
     private ContactPage submitFollowForm(By input, By submit, String username) {
         fill(input, username);
+        WebElement beforeSubmit = driver.findElement(input);
         click(submit);
+        waiter.navWaitUntil(ExpectedConditions.stalenessOf(beforeSubmit), "Page not reloaded after submitting");
         waitUntilLoaded();
         return this;
     }

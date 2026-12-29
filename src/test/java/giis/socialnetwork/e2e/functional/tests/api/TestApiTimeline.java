@@ -6,28 +6,28 @@ import giis.socialnetwork.e2e.functional.common.BaseApiClass;
 import giis.socialnetwork.e2e.functional.common.Unique;
 import giis.socialnetwork.e2e.functional.dto.Post;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
+import java.util.function.Predicate;
 
 import static giis.socialnetwork.e2e.functional.utils.ApiAssert.assertNoneMatch;
 import static giis.socialnetwork.e2e.functional.utils.ApiAssert.assertStatus;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_OK;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_BAD_REQUEST;
+import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_BAD_REQUEST;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** API tests for {@code GET /wrk2-api/home-timeline/read}; the feed is filled asynchronously, so tests poll. */
-@Tag("api")
 class TestApiTimeline extends BaseApiClass {
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelineReturnsArray")
-    void testAPIHomeTimelineReturnsArray() throws IOException {
+    void testAPIHomeTimelineReturnsArray() {
         ApiUser reader = createUser("htreader");
 
         List<Post> timeline = anonymous.homeTimeline(reader.userId);
@@ -40,7 +40,7 @@ class TestApiTimeline extends BaseApiClass {
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelineShowsFollowedUserPost")
-    void testAPIHomeTimelineShowsFollowedUserPost() throws IOException {
+    void testAPIHomeTimelineShowsFollowedUserPost() {
         ApiUser author = createUser("htauthor");
         ApiUser follower = createUser("htfollower");
 
@@ -58,7 +58,7 @@ class TestApiTimeline extends BaseApiClass {
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelineExcludesOwnPosts")
-    void testAPIHomeTimelineExcludesOwnPosts() throws IOException {
+    void testAPIHomeTimelineExcludesOwnPosts() {
         ApiUser author = createUser("ownauthor");
         ApiUser follower = addFollower(author);
 
@@ -78,7 +78,7 @@ class TestApiTimeline extends BaseApiClass {
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelinePagination")
-    void testAPIHomeTimelinePagination() throws IOException {
+    void testAPIHomeTimelinePagination() {
         ApiUser author = createUser("pgauthor");
         ApiUser follower = addFollower(author);
 
@@ -106,7 +106,7 @@ class TestApiTimeline extends BaseApiClass {
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelineBadRequest")
-    void testAPIHomeTimelineBadRequest() throws IOException {
+    void testAPIHomeTimelineBadRequest() {
         int status = anonymous.homeTimelineStatusWithoutParams();
         assertStatus(HTTP_BAD_REQUEST, status, "Home timeline read without required params");
     }
@@ -117,7 +117,7 @@ class TestApiTimeline extends BaseApiClass {
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelineStopsAfterUnfollow")
-    void testAPIHomeTimelineStopsAfterUnfollow() throws IOException {
+    void testAPIHomeTimelineStopsAfterUnfollow() {
         ApiUser author = createUser("unfauthor");
         ApiUser leaver = addFollower(author);
         ApiUser stayer = addFollower(author);
@@ -139,7 +139,7 @@ class TestApiTimeline extends BaseApiClass {
     @AccessMode(resID = "home-timeline", concurrency = 10, sharing = true, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIHomeTimelineMergesTwoAuthorsNewestFirst")
-    void testAPIHomeTimelineMergesTwoAuthorsNewestFirst() throws IOException {
+    void testAPIHomeTimelineMergesTwoAuthorsNewestFirst() {
         ApiUser first = createUser("mergea");
         ApiUser second = createUser("mergeb");
         ApiUser reader = createUser("mergereader");
@@ -157,5 +157,19 @@ class TestApiTimeline extends BaseApiClass {
                 () -> assertEquals(secondText, timeline.get(0).getText(), "The newest post must come first"),
                 () -> assertEquals(firstText, timeline.get(1).getText(), "The older post must come second")
         );
+    }
+
+    /** Polls the home timeline until it contains a post with {@code text}. */
+    private List<Post> awaitHomeTimelinePost(long userId, String text) {
+        return awaitHomeTimeline(userId, "a post with text '" + text + "'",
+                timeline -> timeline.stream().anyMatch(p -> text.equals(p.getText())));
+    }
+
+    /** Polls the home timeline until {@code done} holds; the timeout failure includes the last read. */
+    private List<Post> awaitHomeTimeline(long userId, String expectation, Predicate<List<Post>> done) {
+        return await("Home timeline of user " + userId + " must contain " + expectation)
+                .atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(500))
+                .until(() -> anonymous.homeTimeline(userId), done);
     }
 }

@@ -28,12 +28,17 @@ public class SignupPage extends BasePage {
 
     public SignupPage open() {
         navigate("/signup.html");
-        waitUntilLoaded();
         return this;
     }
 
+    public LoginPage clickLogin() {
+        click(LOGIN_LINK);
+        LoginPage login = new LoginPage(driver, waiter, sutUrl);
+        login.waitUntilLoaded();
+        return login;
+    }
+
     public LoginPage register(String firstName, String lastName, String username, String password) {
-        waitUntilLoaded();
         fill(FIRST_NAME, firstName);
         fill(LAST_NAME, lastName);
         fill(USERNAME, username);

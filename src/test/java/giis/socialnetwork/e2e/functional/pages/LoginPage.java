@@ -18,7 +18,7 @@ public class LoginPage extends BasePage {
     }
 
     @Override
-    protected By loadedMarker() {return USERNAME;}
+    protected By loadedMarker() {return LOGIN_BTN;}
 
     public boolean isUsernameDisplayed() {return isDisplayed(USERNAME);}
     public boolean isPasswordDisplayed() {return isDisplayed(PASSWORD);}
@@ -26,8 +26,14 @@ public class LoginPage extends BasePage {
 
     public LoginPage open() {
         navigate("/index.html");
-        waitUntilLoaded();
         return this;
+    }
+
+    public SignupPage clickSignUp() {
+        click(SIGN_UP);
+        SignupPage signup = new SignupPage(driver, waiter, sutUrl);
+        signup.waitUntilLoaded();
+        return signup;
     }
 
     public MainPage login(String username, String password) {
@@ -39,7 +45,6 @@ public class LoginPage extends BasePage {
 
     /** Submits the credentials without waiting for the main page (for rejected logins). */
     public LoginPage attemptLogin(String username, String password) {
-        waitUntilLoaded();
         fill(USERNAME, username);
         fill(PASSWORD, password);
         click(LOGIN_BTN);

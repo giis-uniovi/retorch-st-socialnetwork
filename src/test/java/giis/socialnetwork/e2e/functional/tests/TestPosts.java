@@ -8,10 +8,8 @@ import giis.socialnetwork.e2e.functional.common.TestUser;
 import giis.socialnetwork.e2e.functional.pages.MainPage;
 import giis.socialnetwork.e2e.functional.pages.ProfilePage;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Tag("ui")
 class TestPosts extends BaseLoggedClass {
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
@@ -34,7 +32,8 @@ class TestPosts extends BaseLoggedClass {
     @DisplayName("TestComposePostAppearsInTimeline")
     void testComposePostAppearsInTimeline() {
         TestUser user = TestUser.generate("timelineui");
-        String postText = "UI test post " + user.username;
+        // &, + and % have a meaning in a url-encoded body; markup and entities must be shown as typed
+        String postText = "UI test post A&B 1+1=2 100% <b>x</b> &amp; " + user.username;
         MainPage main = registerAndLogin(user);
         // profile.html shows the user-timeline, main.html the home-timeline
         ProfilePage profile = main.composePost(postText).openProfile();

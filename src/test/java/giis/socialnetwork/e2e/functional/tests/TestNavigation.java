@@ -11,10 +11,8 @@ import giis.socialnetwork.e2e.functional.pages.LoginPage;
 import giis.socialnetwork.e2e.functional.pages.MainPage;
 import giis.socialnetwork.e2e.functional.pages.SignupPage;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-@Tag("ui")
 class TestNavigation extends BaseLoggedClass {
 
     @AccessMode(resID = "frontend", concurrency = 10, sharing = true, accessMode = "READONLY")
@@ -32,7 +30,7 @@ class TestNavigation extends BaseLoggedClass {
                 () -> assertTrue(login.isSignUpLinkDisplayed(), "Sign Up link must be visible")
         );
 
-        SignupPage signup = signupPage().open();
+        SignupPage signup = login.clickSignUp();
         assertAll("Signup Page Checks",
                 () -> assertTrue(signup.isFirstNameDisplayed(), "first_name field must be visible"),
                 () -> assertTrue(signup.isLastNameDisplayed(), "last_name field must be visible"),
@@ -41,7 +39,10 @@ class TestNavigation extends BaseLoggedClass {
                 () -> assertTrue(signup.isLoginLinkDisplayed(), "Login link must be visible")
         );
 
-        MainPage main = signup
+        LoginPage backToLogin = signup.clickLogin();
+        assertTrue(backToLogin.isSignUpLinkDisplayed(), "The Login link must lead back to the login page");
+
+        MainPage main = backToLogin.clickSignUp()
                 .register("EndToEnd", "User", user.username, user.password)
                 .login(user.username, user.password);
 
@@ -49,6 +50,9 @@ class TestNavigation extends BaseLoggedClass {
                 () -> assertTrue(main.hasNavLink("Post"), "Navbar must contain a 'Post' link"),
                 () -> assertTrue(main.hasNavLink("Contacts"), "Navbar must contain a 'Contacts' link")
         );
+
+        main.openComposeForm();
+        assertTrue(main.isComposeFormVisible(), "The 'Post' link must open the compose form");
 
         ContactPage contact = main.goToContacts();
         assertAll("Contact Page Checks",

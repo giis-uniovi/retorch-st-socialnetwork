@@ -5,58 +5,47 @@ import giis.socialnetwork.e2e.functional.common.BaseApiClass;
 import giis.socialnetwork.e2e.functional.common.SocialNetworkApi;
 import giis.socialnetwork.e2e.functional.common.TestUser;
 import giis.socialnetwork.e2e.functional.common.Unique;
-import org.apache.http.NameValuePair;
-import org.apache.http.message.BasicNameValuePair;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.List;
-
 import static giis.socialnetwork.e2e.functional.utils.ApiAssert.assertStatus;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_OK;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_BAD_REQUEST;
-import static giis.socialnetwork.e2e.functional.utils.HttpStatus.HTTP_SERVER_ERROR;
+import static java.net.HttpURLConnection.HTTP_OK;
+import static java.net.HttpURLConnection.HTTP_BAD_REQUEST;
+import static java.net.HttpURLConnection.HTTP_INTERNAL_ERROR;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** API tests for {@code POST /api/user/register} and {@code /api/user/login}. */
-@Tag("api")
 class TestApiUsers extends BaseApiClass {
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @Test
     @DisplayName("TestAPIRegisterUser")
-    void testAPIRegisterUser() throws IOException {
+    void testAPIRegisterUser() {
         TestUser user = TestUser.generate("reg");
 
-        int status = anonymous.register("Alice", "Reg", user.username, user.password);
+        int status = anonymous.register(user.username, user.password);
         assertStatus(HTTP_OK, status, "Registration (redirect followed)");
     }
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPIRegisterMissingField")
-    void testAPIRegisterMissingField() throws IOException {
+    void testAPIRegisterMissingField() {
         // first_name omitted: register.lua rejects incomplete arguments.
-        List<NameValuePair> incomplete = Arrays.<NameValuePair>asList(
-                new BasicNameValuePair("last_name", "NoFirst"),
-                new BasicNameValuePair("username", "missing" + Unique.next()),
-                new BasicNameValuePair("password", "pwd"));
-        int status = anonymous.register(incomplete);
+        int status = anonymous.registerWithoutFirstName("missing" + Unique.next(), "pwd");
         assertStatus(HTTP_BAD_REQUEST, status, "Registration with a missing field");
     }
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @Test
     @DisplayName("TestAPILoginUser")
-    void testAPILoginUser() throws IOException {
+    void testAPILoginUser() {
         TestUser user = TestUser.generate("log");
 
-        registerOrFail(user, "Bob", "Login");
+        registerOrFail(user);
 
         long userId = newSession().login(user.username, user.password);
         assertTrue(userId > 0, "Parsed user_id from JWT must be a positive integer");
@@ -66,14 +55,14 @@ class TestApiUsers extends BaseApiClass {
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @Test
     @DisplayName("TestAPIRegisterDuplicateUsername")
-    void testAPIRegisterDuplicateUsername() throws IOException {
+    void testAPIRegisterDuplicateUsername() {
         // Known quirk: a duplicate register is a 200.
         TestUser user = TestUser.generate("dup");
         String otherPassword = "other" + Unique.next();
 
-        int first = anonymous.register("Dave", "Dup", user.username, user.password);
+        int first = anonymous.register(user.username, user.password);
         // The Lua gateway swallows the user-service rejection of void Thrift methods, hence the 200.
-        int second = anonymous.register("Dave", "Dup", user.username, otherPassword);
+        int second = anonymous.register(user.username, otherPassword);
         assertAll(
                 () -> assertStatus(HTTP_OK, first, "First registration"),
                 () -> assertStatus(HTTP_OK, second,
@@ -89,21 +78,21 @@ class TestApiUsers extends BaseApiClass {
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @Test
     @DisplayName("TestAPILoginWrongPasswordStatus")
-    void testAPILoginWrongPasswordStatus() throws IOException {
+    void testAPILoginWrongPasswordStatus() {
         // Known quirk: login.lua surfaces an authentication failure as HTTP 500.
         TestUser user = TestUser.generate("wrongst");
-        registerOrFail(user, "Eve", "Status");
+        registerOrFail(user);
 
         int status = newSession().loginStatus(user.username, "definitely-wrong");
-        assertStatus(HTTP_SERVER_ERROR, status, "Login with a wrong password");
+        assertStatus(HTTP_INTERNAL_ERROR, status, "Login with a wrong password");
     }
 
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READWRITE")
     @Test
     @DisplayName("TestLoginWrongPassword")
-    void testLoginWrongPassword() throws IOException {
+    void testLoginWrongPassword() {
         TestUser user = TestUser.generate("wrongpw");
-        registerOrFail(user, "Carol", "Wrong");
+        registerOrFail(user);
 
         assertAll(
                 () -> assertTrue(newSession().tryLogin(user.username, user.password).isPresent(),
@@ -116,7 +105,7 @@ class TestApiUsers extends BaseApiClass {
     @AccessMode(resID = "user", concurrency = 1, sharing = false, accessMode = "READONLY")
     @Test
     @DisplayName("TestAPILoginUnknownUserIssuesNoToken")
-    void testAPILoginUnknownUserIssuesNoToken() throws IOException {
+    void testAPILoginUnknownUserIssuesNoToken() {
         SocialNetworkApi session = newSession();
         assertFalse(session.tryLogin("neverregistered" + Unique.next(), "pwd").isPresent(),
                 "Login for a never-registered user must not issue a login_token cookie");

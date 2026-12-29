@@ -1,8 +1,5 @@
 package giis.socialnetwork.e2e.functional.common;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import org.apache.http.HttpEntity;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.config.RequestConfig;
@@ -16,6 +13,7 @@ import org.apache.http.impl.client.BasicCookieStore;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClients;
 import org.apache.http.impl.client.LaxRedirectStrategy;
+import org.apache.http.message.BasicNameValuePair;
 import org.apache.http.util.EntityUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +22,10 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
+
+import static java.net.HttpURLConnection.HTTP_OK;
 
 /** Thin HTTP client with its own cookie store (one instance = one session); paths are relative to the base URL. */
 public class ApiClient implements Closeable {
@@ -35,12 +36,11 @@ public class ApiClient implements Closeable {
     private static final int SOCKET_TIMEOUT_MS = 30_000;
     private static final int CONNECTION_REQUEST_TIMEOUT_MS = 10_000;
 
-    /** Status and body of one HTTP exchange. */
-    public static final class Response {
-        public final int status;
-        public final String body;
+    private static final class Response {
+        private final int status;
+        private final String body;
 
-        Response(int status, String body) {
+        private Response(int status, String body) {
             this.status = status;
             this.body = body;
         }
@@ -62,62 +62,48 @@ public class ApiClient implements Closeable {
         this.baseUrl = baseUrl;
     }
 
-    private Response execute(HttpUriRequest request) throws IOException {
+    private Response execute(HttpUriRequest request) {
         try (CloseableHttpResponse response = httpClient.execute(request)) {
             HttpEntity entity = response.getEntity();
             String body = entity != null ? EntityUtils.toString(entity) : "";
             int status = response.getStatusLine().getStatusCode();
             log.debug("{} {} -> {} ({} chars)", request.getMethod(), request.getURI(), status, body.length());
             return new Response(status, body);
+        } catch (IOException e) {
+            throw new UncheckedIOException(request.getMethod() + " " + request.getURI() + " failed", e);
         }
     }
 
-    private HttpPost buildFormPost(String path, List<NameValuePair> params) {
-        HttpPost request = new HttpPost(baseUrl + path);
-        request.setEntity(new UrlEncodedFormEntity(params, StandardCharsets.UTF_8));
-        return request;
-    }
-
-    public int getStatus(String path) throws IOException {
+    public int getStatus(String path) {
         return execute(new HttpGet(baseUrl + path)).status;
     }
 
-    public Response get(String path) throws IOException {
-        HttpGet request = new HttpGet(baseUrl + path);
-        request.addHeader("Accept", "application/json");
-        return execute(request);
-    }
-
-    public int postFormStatus(String path, List<NameValuePair> params) throws IOException {
-        return execute(buildFormPost(path, params)).status;
-    }
-
-    /**
-     * GET as a JSON array; throws on a non-2xx status. Only for HTTP 200, a non-array body
-     * (the gateway sends {@code {}} for empty arrays) yields an empty array.
-     */
-    public JsonArray getJsonArray(String path) throws IOException {
-        Response response = get(path);
-        if (response.status < 200 || response.status > 299) {
+    /** Body of a GET; throws {@link IllegalStateException} unless the status is 200. */
+    public String getBody(String path) {
+        Response response = execute(new HttpGet(baseUrl + path));
+        if (response.status != HTTP_OK) {
             throw new IllegalStateException("GET " + path + " returned HTTP " + response.status
                     + ": " + response.body.trim());
         }
-        JsonElement element = JsonParser.parseString(response.body);
-        if (element.isJsonArray()) {
-            return element.getAsJsonArray();
-        }
-        if (response.status == 200) {
-            return new JsonArray();
-        }
-        throw new IllegalStateException("GET " + path + " returned HTTP " + response.status
-                + " with a non-array body: " + response.body.trim());
+        return response.body;
     }
 
-    /** Cookie with the given name, or {@code null}. */
-    public Cookie findCookie(String name) {
+    /** POSTs a url-encoded form given as alternating names and values; returns the status. */
+    public int postForm(String path, String... namesAndValues) {
+        List<NameValuePair> params = new ArrayList<NameValuePair>();
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            params.add(new BasicNameValuePair(namesAndValues[i], namesAndValues[i + 1]));
+        }
+        HttpPost request = new HttpPost(baseUrl + path);
+        request.setEntity(new UrlEncodedFormEntity(params, StandardCharsets.UTF_8));
+        return execute(request).status;
+    }
+
+    /** Value of the cookie with the given name, or {@code null}. */
+    public String cookieValue(String name) {
         for (Cookie cookie : cookieStore.getCookies()) {
             if (name.equals(cookie.getName())) {
-                return cookie;
+                return cookie.getValue();
             }
         }
         return null;

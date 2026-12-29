@@ -344,6 +344,10 @@ static void WriteToRedisZSet(
     const RedisContext &redis_ctx,
     const std::string &key,
     const ScoreMap &redis_zset) {
+  // Redis rejects a ZADD without members, and a user may have no followers or followees
+  if (redis_zset.empty()) {
+    return;
+  }
   if (redis_ctx.client_pool) {
     redis_ctx.client_pool->zadd(key, std::begin(redis_zset), std::end(redis_zset));
   } else if (redis_ctx.replication_enabled) {

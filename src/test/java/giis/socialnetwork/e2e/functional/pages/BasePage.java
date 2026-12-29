@@ -1,8 +1,8 @@
 package giis.socialnetwork.e2e.functional.pages;
 
-import giis.socialnetwork.e2e.functional.utils.Click;
 import giis.socialnetwork.e2e.functional.utils.Waiter;
 import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
@@ -34,9 +34,10 @@ public abstract class BasePage {
                 getClass().getSimpleName() + " did not load");
     }
 
-    /**Navigates to {@code sutUrl + path}; callers follow with {@link #waitUntilLoaded()}.*/
+    /** Navigates to {@code sutUrl + path} and waits until this page is loaded. */
     protected void navigate(String path) {
         driver.get(sutUrl + path);
+        waitUntilLoaded();
     }
 
     protected void fill(By locator, String value) {
@@ -58,7 +59,12 @@ public abstract class BasePage {
     /**Clicks once the element is clickable, falling back to a JS click if it is obscured.*/
     protected void click(By locator) {
         waiter.waitUntil(ExpectedConditions.elementToBeClickable(locator), "Element not clickable: " + locator);
-        Click.element(driver, driver.findElement(locator));
+        WebElement element = driver.findElement(locator);
+        try {
+            element.click();
+        } catch (WebDriverException obscured) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
+        }
     }
 
     protected String text(By locator) {
