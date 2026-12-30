@@ -10,10 +10,11 @@ function uploadPost(media_json) {
         const Http = new XMLHttpRequest();
         const url = globalThis.location.origin + '/api/post/compose';
         Http.open("POST", url, true);
-        let body = "post_type=0&text=" + document.getElementById('post-content').value;
+        let body = "post_type=0&text=" + encodeURIComponent(document.getElementById('post-content').value);
         Http.onreadystatechange = function () {
             if (this.readyState === 4 && this.status === 200) {
                 console.log(Http.responseText);
+                globalThis.location.reload();
             }
         };
         if (media_json === undefined) {
@@ -22,7 +23,6 @@ function uploadPost(media_json) {
             body += "&media_ids=[\"" + media_json.media_id + "\"]&media_types=[\"" + media_json.media_type + "\"]";
             Http.send(body);
         }
-        globalThis.location.reload();
     }
 }
 

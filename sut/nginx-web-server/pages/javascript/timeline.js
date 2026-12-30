@@ -3,7 +3,7 @@ function applyPostToCard(els, i, post_json) {
         document.getElementById("card-block").appendChild(els.cards[i].cloneNode(true));
     }
     els.cards[i].style.display = "block";
-    els.texts[i].innerHTML = replaceMentionWithHTMLLinks(post_json["text"]);
+    renderPostText(els.texts[i], post_json["text"]);
     els.times[i].innerText = getTime(post_json["timestamp"]);
     els.creators[i].innerText = post_json["creator"]["username"];
     for (const media of post_json["media"]) {
@@ -36,18 +36,16 @@ function showTimeline(type) {
     const start = 0;
     const stop = 100;
     const url = globalThis.location.origin + '/api/' + type + '/read';
+    // stored before the request: leaving the page while it is pending must not lose the user name
+    if (localStorage.getItem("username") == null) {
+        localStorage.setItem("username", new URL(location.href).searchParams.get("username"));
+    }
     const Http = new XMLHttpRequest();
     Http.open("GET", url + "?start=" + start + "&stop=" + stop, true);
     Http.onreadystatechange = function () {
         if (this.readyState === 2 && this.status === 401) {
             handleUnauthorized();
         } else if (this.readyState === 4 && this.status === 200) {
-            const getFromUrl = new URL(location.href);
-            const curUser = getFromUrl.searchParams.get("username");
-            if (localStorage.getItem("username") == null) {
-                localStorage.setItem("username", curUser);
-                followUsername();
-            }
             if (type === "user-timeline") {
                 document.getElementById("mentioned_user").innerText = localStorage.getItem("username");
             }
@@ -113,8 +111,20 @@ function getTime(time) {
     return hour + ':' + min + ' ' + date.toDateString();
 }
 
-function replaceMentionWithHTMLLinks(text) {
-    return text.replace(/(^|\s)@(\w+)/g, '$1<a href="profile.html?username=$2">@$2</a>');
+// The text is user input: it is added as text nodes, never parsed as HTML. Only @mentions become links.
+function renderPostText(element, text) {
+    element.textContent = "";
+    // splitting with two capture groups yields: text, separator, mentioned name, text, ...
+    const parts = text.split(/(^|\s)@(\w+)/);
+    for (let i = 0; i < parts.length; i += 3) {
+        element.append(parts[i]);
+        if (i + 2 < parts.length) {
+            const link = document.createElement("a");
+            link.setAttribute("href", "profile.html?username=" + parts[i + 2]);
+            link.textContent = "@" + parts[i + 2];
+            element.append(parts[i + 1], link);
+        }
+    }
 }
 
 

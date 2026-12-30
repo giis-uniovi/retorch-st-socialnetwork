@@ -157,13 +157,11 @@ social_network_constants.lua
 
 ## Known bugs & quirks
 
-### Empty-`ZADD` 500
+### Empty-`ZADD` 500 — FIXED in this repo
 
-`social-graph-service` caches follower/followee sets in Redis with `ZADD`. When the set is **empty**, Redis rejects the command and the service returns HTTP 500. This affects:
-- **Compose post** for an author with zero followers (home-timeline fan-out calls `GetFollowers`)
-- **`get_follower`/`get_followee`** when the user has none
+`social-graph-service` caches follower/followee sets in Redis with `ZADD`, which Redis rejects without members, so compose post (for an author with zero followers) and `get_follower`/`get_followee` (for a user with none) returned HTTP 500.
 
-Workaround in tests: always arrange ≥1 follower before composing; unfollow tests follow two users and only remove one.
+**Fix applied:** `WriteToRedisZSet` in `src/SocialGraphService/SocialGraphHandler.h` skips the write when the set is empty. `get_follower`/`get_followee` then answer `{}` (see below for the same shape on the home-timeline).
 
 ### Unfollow file-download bug — FIXED in this repo
 
